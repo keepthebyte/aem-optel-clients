@@ -54,7 +54,7 @@ export function coverage(cfg, d) {
   const def = {
     topics: ['collected', `${T.length} themes, <b>${fmt(sum(T, (t) => t.prompts))} AI prompts a month</b> (${d.reads.scope}).`],
     mentions: ['directional', 'Who is named in AI answers, from one query set per theme. Counts are directional; a tracked synthetic prompt set was not part of this read.'],
-    attempts: F ? ['collected', `<b>${F.attempts.toLocaleString('en-US')}</b> page loads by assistants answering a person, across ${F.urls} pages, ${F.window.replace('..', ' to ')}.`] : ['none', 'Agentic traffic was not part of this read.'],
+    attempts: F ? ['collected', `<b>${F.attempts.toLocaleString('en-US')}</b> page loads by assistants answering a person, across ${F.urls} pages, ${F.window.replaceAll('..', ' to ')}.`] : ['none', 'Agentic traffic was not part of this read.'],
     citations: ['none', 'Whether a page is shown as a source in the answer was not measured in this read.'],
     transactions: ['none', 'Requests from personal agents asking to transact were not part of this read.'],
     trackable: ['collected', `<b>${sum(T, (t) => t.ai).toLocaleString('en-US')}</b> visits from AI assistants on the themes${F ? `; ${F.aiVisits.toLocaleString('en-US')} on the site in the fetch window` : ''}.`],

@@ -155,7 +155,7 @@ test('fake: goals draw clicks, referrers send the referral visits', async () => 
   const ref = (await load({ site: 'https://www.example.com', pages, referrers: { 'https://portal.example.org/': 1 } })).bundles;
   const sources = (bs) => bs.flatMap((b) => b.events.filter((e) => e.checkpoint === 'enter').map((e) => e.source || ''));
   const defaults = /g2\.com|capterra|techcrunch|ycombinator|gartner|medium\.com/;
-  assert.ok(sources(ref).some((s) => s.includes('portal.example.org')));
+  assert.ok(sources(ref).some((s) => { try { return new URL(s).hostname === 'portal.example.org'; } catch { return false; } }));
   assert.ok(!sources(ref).some((s) => defaults.test(s)), 'the sheet referrers replace the default ones');
   assert.ok(sources(base).some((s) => defaults.test(s)));
 });
