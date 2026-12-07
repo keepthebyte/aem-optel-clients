@@ -10,6 +10,12 @@ change report shapes or classification results; read **Changed** before upgradin
 
 ## [Unreleased]
 
+### Fixed
+- `--report raw` on a long window of a busy site no longer fails with `Invalid string length`:
+  the bundles are written one JSON line at a time instead of joined into one string (30 days of
+  hours on a busy domain is ~600 MB, past the V8 max string length of 512 MB). `homepage-cohorts`
+  `readBundles()` reads such a file back chunk by chunk for the same reason.
+
 ### Brand visibility: the job against the leader
 - `panel-data.js`: `jobRule: { by: 'leader' }` gives the job from the firm's mentions against
   the brand named most among the others (Defend at even or more, Win at a third or more, Claim

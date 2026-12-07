@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { StringDecoder } from 'node:string_decoder';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -27,8 +28,26 @@ export async function loadRules(file) {
   return m.default || m.rules || m;
 }
 
+/**
+ * One bundle per JSON line, parsed chunk by chunk: a long window of a busy site is hundreds of
+ * megabytes, past the V8 max string length, so the file is never held as one string.
+ */
 export function readBundles(file) {
-  return fs.readFileSync(file, 'utf8').split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l));
+  const fd = fs.openSync(file, 'r');
+  const buf = Buffer.alloc(1 << 22);
+  const dec = new StringDecoder('utf8'); // a chunk can end mid-character
+  const out = [];
+  let tail = '';
+  try {
+    for (let n = fs.readSync(fd, buf); n > 0; n = fs.readSync(fd, buf)) {
+      const lines = (tail + dec.write(buf.subarray(0, n))).split('\n');
+      tail = lines.pop();
+      for (const l of lines) if (l.trim()) out.push(JSON.parse(l));
+    }
+  } finally { fs.closeSync(fd); }
+  tail += dec.end();
+  if (tail.trim()) out.push(JSON.parse(tail));
+  return out;
 }
 
 export function parseArgs(argv) {

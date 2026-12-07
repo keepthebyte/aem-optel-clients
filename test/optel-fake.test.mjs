@@ -259,3 +259,20 @@ test('fake-rollout.js tags fake homepage views for review.js and refuses real on
   assert.throws(() => run(['--bundles', path.join(tmp, 'real.jsonl'), '--out', path.join(tmp, 'x.jsonl')]), /not fake/);
   fs.rmSync(tmp, { recursive: true, force: true });
 });
+
+test('CLI --report raw streams NDJSON to --out and to stdout', () => {
+  const env = { ...process.env, OPTEL_FAKE: 'on' };
+  delete env.OPTEL_DOMAIN_KEY;
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'optel-raw-'));
+  const file = path.join(tmp, 'site.jsonl');
+  const argv = ['--domain', 'www.example.com', '--last', '2d', '--granularity', 'hour', '--report', 'raw', '--quiet'];
+  execFileSync(process.execPath, [path.join(root, 'optel-client.js'), ...argv, '--out', file], { env, stdio: 'pipe' });
+  const written = fs.readFileSync(file, 'utf8');
+  const piped = execFileSync(process.execPath, [path.join(root, 'optel-client.js'), ...argv], { env, encoding: 'utf8', maxBuffer: 1 << 28 });
+  assert.equal(written, piped, '--out and stdout carry the same lines');
+  assert.match(written, /\n$/);
+  const lines = written.trimEnd().split('\n');
+  assert.ok(lines.length > 10, `expected bundles, got ${lines.length}`);
+  // every line is one whole bundle: a single string of them all is past the V8 limit on a busy site
+  assert.ok(lines.every((l) => typeof JSON.parse(l).id === 'string'));
+});

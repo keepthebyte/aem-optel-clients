@@ -11,7 +11,7 @@ import {
   matchRule, matches, sourceOf, intentFrom, refHostOf, appOf, SIGNALS, agentOf, consentOf, relationshipOf,
 } from '../skills/homepage-cohorts/engine/cohorts.js';
 import {
-  signalsFromBundle, goalHit, entryOf, ruleOf, assumesFirstVisit,
+  signalsFromBundle, goalHit, entryOf, ruleOf, assumesFirstVisit, readBundles,
 } from '../skills/homepage-cohorts/scripts/lib.js';
 import { defaultView, originalView } from '../skills/homepage-cohorts/scripts/verify.js';
 import rules from '../skills/homepage-cohorts/engine/cohort-rules.js';
@@ -605,4 +605,19 @@ test('the brand\'s own app: deep links and hand-offs as a rule condition', () =>
   // offline: a bundle from the brand's deep link gets the same signal
   const b = { id: 'x', url: 'https://www.example.com/', userAgent: 'desktop:windows', weight: 100, time: '2026-11-20T10:00:00.000Z', events: [{ checkpoint: 'enter', source: 'https://brand.app.link/abc' }] };
   assert.equal(signalsFromBundle(optel, {}, b).app, 'link');
+});
+
+test('readBundles reads a file chunk by chunk, across chunk and character boundaries', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'read-bundles-'));
+  const file = path.join(tmp, 'b.jsonl');
+  // 3000 x ~2 KB spans several 4 MiB reads, with multibyte characters landing mid-chunk
+  const lines = Array.from({ length: 3000 }, (_, i) => JSON.stringify({ id: `b${i}`, t: `héllo\u2192${'x'.repeat(2000)}é` }));
+  fs.writeFileSync(file, lines.join('\n')); // no trailing newline: the last line still counts
+  const read = readBundles(file);
+  assert.equal(read.length, 3000);
+  assert.equal(read.at(-1).id, 'b2999');
+  assert.ok(read.every((b) => b.t.startsWith('héllo\u2192') && b.t.endsWith('é')), 'no character split by a chunk');
+  fs.writeFileSync(file, `${lines.slice(0, 2).join('\n')}\n\n`); // blank lines skipped
+  assert.deepEqual(readBundles(file).map((b) => b.id), ['b0', 'b1']);
+  fs.rmSync(tmp, { recursive: true, force: true });
 });

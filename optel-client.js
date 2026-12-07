@@ -2090,6 +2090,23 @@ function parseArgs(argv) {
   return out;
 }
 
+/**
+ * Write lines to --out (or stdout) without ever holding them in one string: a long window of a busy
+ * site is gigabytes of JSON, far past the V8 max string length. Respects backpressure.
+ */
+async function writeLines(lines, out) {
+  const { createWriteStream } = await import('node:fs');
+  const { once } = await import('node:events');
+  const stream = out ? createWriteStream(out) : process.stdout;
+  try {
+    for (const line of lines) {
+      if (!stream.write(`${line}\n`)) await once(stream, 'drain');
+    }
+  } finally {
+    if (out) { stream.end(); await once(stream, 'close'); }
+  }
+}
+
 async function cli(argv) {
   const args = parseArgs(argv);
   if (args.help || args.h) { process.stdout.write(`${HELP}\n`); return; }
@@ -2179,8 +2196,8 @@ async function cli(argv) {
   const byKey = BY[args.by];
   let data;
   if (report === 'raw') {
-    const text = bundles.map((b) => JSON.stringify(b)).join('\n');
-    if (args.out) { const { writeFile } = await import('node:fs/promises'); await writeFile(args.out, `${text}\n`); } else process.stdout.write(`${text}\n`);
+    // one JSON line at a time: all bundles in a single string blows the V8 string limit on a busy site
+    await writeLines((function* lines() { for (const b of bundles) yield JSON.stringify(b); }()), args.out);
     return;
   }
   if (report.startsWith('checkpoint:')) data = checkpointReport(bundles, { ...o, checkpoint: report.slice('checkpoint:'.length) });
