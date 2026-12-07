@@ -695,8 +695,8 @@ export const RULES = {
   ownedMedium: /email|newsletter|hs_email|organic|sms|qr|qrcode|print|website|web|linkin\.bio|push/i,
   /* referrer hosts of ad networks: a visit from one is paid even without tags */
   adReferrer: /doubleclick|googlesyndication|googleadservices|amazon-adsystem|imasdk\.googleapis|adnxs|adsrvr|criteo|taboola|outbrain|teads|themediatrust/i,
-  search: /(^|\.)(google\.[a-z.]+|bing\.com|yahoo\.[a-z.]+|duckduckgo\.com|ecosia\.org|baidu\.com|yandex\.[a-z]+|naver\.com|ask\.com|aol\.com|search\.brave\.com|qwant\.com|seznam\.cz|startpage\.com)$/i,
-  social: /(^|\.)(facebook\.com|instagram\.com|tiktok\.com|twitter\.com|x\.com|t\.co|snapchat\.com|pinterest\.[a-z.]+|linkedin\.com|lnkd\.in|reddit\.com|youtube\.com|youtu\.be|threads\.net|whatsapp\.com|line\.me|bsky\.app)$/i,
+  search: /(^|\.)(google\.[a-z]+(?:\.[a-z]+)?|bing\.com|yahoo\.[a-z]+(?:\.[a-z]+)?|duckduckgo\.com|ecosia\.org|baidu\.com|yandex\.[a-z]+|naver\.com|ask\.com|aol\.com|search\.brave\.com|qwant\.com|seznam\.cz|startpage\.com)$/i,
+  social: /(^|\.)(facebook\.com|instagram\.com|tiktok\.com|twitter\.com|x\.com|t\.co|snapchat\.com|pinterest\.[a-z]+(?:\.[a-z]+)?|linkedin\.com|lnkd\.in|reddit\.com|youtube\.com|youtu\.be|threads\.net|whatsapp\.com|line\.me|bsky\.app)$/i,
   ai: /(^|\.)(chatgpt\.com|chat\.openai\.com|perplexity\.ai|claude\.ai|copilot\.microsoft\.com|copilot\.com|copilot\.cloud\.microsoft|m365copilotapp\.svc\.cloud\.microsoft|gemini\.google\.com|bard\.google\.com|notebooklm\.google\.com|you\.com|meta\.ai|muse\.ai|metamuse\.ai|deepseek\.com|chat\.mistral\.ai|mistral\.ai|grok\.com|x\.ai|poe\.com|phind\.com)$/i,
   /* `chatgpt` is tagged in many shapes (chatgptads, chatgpt_conversion); copilot, gemini and claude
      are words in other names (capgemini, eventcopilot.ai, claudette), so they must stand alone (rum-distiller) */
@@ -709,7 +709,7 @@ export const RULES = {
   /* webmail, and email tools whose links pass through their own host (Dynamics 365 Customer Insights) */
   email: /(^|\.)(mail\.google\.com|outlook\.live\.com|outlook\.office\.com|mail\.yahoo\.com|mail\.aol\.com|marketingusercontent\.com|mkt\.dynamics\.com)$/i,
   /* links shared in chat tools: a real channel for B2B and developer sites */
-  messaging: /(^|\.)(slack\.com|app\.slack\.com|teams\.microsoft\.com|teams\.live\.com|teams\.[a-z.]*microsoft|discord\.com|discord\.gg|telegram\.org|t\.me|web\.whatsapp\.com)$/i,
+  messaging: /(^|\.)(slack\.com|app\.slack\.com|teams\.microsoft\.com|teams\.live\.com|teams\.(?:[a-z]+\.)?microsoft|discord\.com|discord\.gg|telegram\.org|t\.me|web\.whatsapp\.com)$/i,
   /* a developer's own machine: local builds and previews (aem up on :3000), not an audience */
   dev: /^(localhost|127\.\d+\.\d+\.\d+|\[::1\])$|\.(localhost|test)$/i,
   /* a private network: a company's internal tools (ERP, service portal, intranet) linking to the
@@ -969,7 +969,11 @@ export function clickResolution(source) {
   return 'element';
 }
 
-const normalizeUrl = (u) => String(u || '').replace(/[?#].*$/, '').replace(/\/$/, '');
+const normalizeUrl = (u) => {
+  const s = String(u || '');
+  const i = s.search(/[?#]/);
+  return (i < 0 ? s : s.slice(0, i)).replace(/\/$/, '');
+};
 /* one key per image across its renditions: AEM serves '…/image.png/width1280.png' and '…/width750.png' */
 export const mediaKey = (u) => normalizeUrl(u).replace(/\/width\d+\.\w+$/, '');
 

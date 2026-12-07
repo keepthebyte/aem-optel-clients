@@ -120,7 +120,7 @@ const out = {
 const json = JSON.stringify(out, null, 1);
 if (args.out) fs.writeFileSync(args.out, json); else process.stdout.write(`${json}\n`);
 
-const cell = (v) => String(v).replace(/\|/g, '\\|');
+const cell = (v) => String(v).replace(/[\\|]/g, '\\$&');
 const pct = (x, d = 1) => (x == null ? 'n/a' : `${(x * 100).toFixed(d)}%`);
 const supportCell = (r) => (r.support
   ? `${cell(r.support.label || r.support.action.click || r.support.action.path)}: ${pct(r.support.control)} → ${pct(r.support.cohort)}`

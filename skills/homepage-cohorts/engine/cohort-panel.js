@@ -195,7 +195,7 @@ function sheetHTML(rules, ctx, current) {
         ${signalsHTML(rules, ctx)}
         <p class="cohort-muted">On-device only: no personal information, no third-party calls, decided before the page paints.</p>
       </details>
-      <a class="cohort-link" href="${originalHref(rules)}">Compare with the original page</a>
+      <a class="cohort-link" href="${esc(originalHref(rules))}">Compare with the original page</a>
     </div></div>
     </div>`;
 }
@@ -232,7 +232,7 @@ export default function initPanel(rules) {
   if (!ctx || ctx.arm === 'control') {
     const back = rules.pocPath || '/new';
     dock.innerHTML = `<p class="cohort-state"><b>Original page</b> <span>the same for every visitor</span></p>
-      <a class="cohort-cta" href="${back}?demo">Show personalized</a>`;
+      <a class="cohort-cta" href="${esc(back)}?demo">Show personalized</a>`;
     dock.append(explainSwitch(rules));
     el.append(dock);
     document.body.append(el);

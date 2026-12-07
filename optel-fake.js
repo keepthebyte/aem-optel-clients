@@ -824,7 +824,7 @@ export const isFake = (b) => b?.fake === true;
 
 const SKIP_PATHS = /^\/(library|drafts|fragments|tools|nav|footer|blocks|block-collection|sidekick)(\/|$)|\/(nav|footer|metadata)$/i;
 const NOT_BLOCKS = new Set(['section-metadata', 'metadata', 'columns-wrapper']);
-const decodeHtml = (s) => s.replace(/&#x26;|&amp;/g, '&').replace(/&#x3D;/g, '=').replace(/&#x27;|&#39;/g, "'").replace(/&quot;/g, '"');
+const decodeHtml = (s) => s.replace(/&#x3D;/g, '=').replace(/&#x27;|&#39;/g, "'").replace(/&quot;/g, '"').replace(/&#x26;|&amp;/g, '&');
 
 function toLink(href, origin) {
   const raw = decodeHtml(href.trim());
