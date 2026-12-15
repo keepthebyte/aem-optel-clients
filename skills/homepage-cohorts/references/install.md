@@ -377,31 +377,48 @@ Register it as a second extension with `experience: fullsize-dialog`:
 Claude, Google and Manus agents name themselves in the user agent (`Claude-Agent`,
 `Google-Agent`, `Manus-User`); the engine reads that and nothing else is needed.
 
-ChatGPT and Meta agents browse from cloud browsers with an ordinary Chrome user agent and
+ChatGPT, Meta and Grok agents browse with an ordinary Chrome user agent and
 `navigator.webdriver` off. They identify themselves with a request header the page cannot see:
-`Signature-Agent: "https://chatgpt.com"` (Meta: `"https://muse.ai"` or `"https://www.meta.com"`).
-Optel's collector reads the same header for `bot:ai:chatgpt-agent` and `bot:ai:meta-agent`.
-To let the engine see it, the CDN copies it to the HTML response as a `Server-Timing` entry
-named `agent`, which the page reads from its navigation timing:
+
+| `Signature-Agent` URL | Agent |
+| --- | --- |
+| `https://chatgpt.com` | `chatgpt-agent` |
+| `https://muse.ai`, `https://www.meta.com` | `meta-agent` |
+| `https://cursorusercontent.com` | `grok-agent` (only when its user routes traffic through their own computer) |
+
+The header comes in two forms, and both are in use: a string, `"https://chatgpt.com"`, and a
+dictionary, `sig1="https://chatgpt.com"`. Optel's collector reads the same header for
+`bot:ai:chatgpt-agent` and the others. To let the engine see it, the CDN puts the agent's name
+in a `Server-Timing` entry named `agent` on the HTML response, which the page reads from its
+navigation timing:
 
 ```
-Server-Timing: agent;desc="https://chatgpt.com"
+Server-Timing: agent;desc="chatgpt-agent"
 ```
 
-`desc` is the header value as sent, or an agent name (`chatgpt-agent`, `meta-agent`). Add it
+Send the name, not a copy of the header: a browser cuts `desc=sig1="https://chatgpt.com"` down
+to `sig1`. (The quoted URL alone, as in earlier versions of this guide, still works.) Add it
 when the response is delivered, after the cache lookup, so the cached page stays one object
 and no `Vary` is needed. Sketches; adapt to the site's CDN setup:
 
 ```js
 // Cloudflare Worker
-const KNOWN = ['"https://chatgpt.com"', '"https://muse.ai"', '"https://www.meta.com"'];
+const AGENTS = {
+  'https://chatgpt.com': 'chatgpt-agent',
+  'https://muse.ai': 'meta-agent',
+  'https://www.meta.com': 'meta-agent',
+  'https://cursorusercontent.com': 'grok-agent',
+};
 export default {
   async fetch(request, env, ctx) {
     const res = await fetch(request);
-    const agent = request.headers.get('signature-agent');
-    if (!KNOWN.includes(agent)) return res;
+    // "https://chatgpt.com" or sig1="https://chatgpt.com"
+    const signers = (request.headers.get('signature-agent') || '').split(',')
+      .map((v) => v.trim().replace(/^[a-z*][a-z0-9_.*-]*=/, ''));
+    const url = Object.keys(AGENTS).find((u) => signers.includes(`"${u}"`));
+    if (!url) return res;
     const out = new Response(res.body, res);
-    out.headers.append('Server-Timing', `agent;desc=${agent}`);
+    out.headers.append('Server-Timing', `agent;desc="${AGENTS[url]}"`);
     return out;
   },
 };
@@ -409,14 +426,23 @@ export default {
 
 ```vcl
 # Fastly, in vcl_deliver
-if (req.http.Signature-Agent == {""https://chatgpt.com""} || req.http.Signature-Agent == {""https://muse.ai""} || req.http.Signature-Agent == {""https://www.meta.com""}) {
-  add resp.http.Server-Timing = "agent;desc=" req.http.Signature-Agent;
+declare local var.agent STRING;
+if (req.http.Signature-Agent ~ {"(^|[=, ])"https://chatgpt\.com"[ ]*(,|$)"}) {
+  set var.agent = "chatgpt-agent";
+} else if (req.http.Signature-Agent ~ {"(^|[=, ])"https://(muse\.ai|www\.meta\.com)"[ ]*(,|$)"}) {
+  set var.agent = "meta-agent";
+} else if (req.http.Signature-Agent ~ {"(^|[=, ])"https://cursorusercontent\.com"[ ]*(,|$)"}) {
+  set var.agent = "grok-agent";
+}
+if (var.agent) {
+  add resp.http.Server-Timing = {"agent;desc=""} var.agent {"""};
 }
 ```
 
-Without this step the rule still works for the three agents the user agent names; ChatGPT and
-Meta agents then look like people and get whichever rule their referrer or device matches.
+Without this step the rule still works for the three agents the user agent names; ChatGPT, Meta
+and Grok agents then look like people and get whichever rule their referrer or device matches.
 The header is self-declared (the signature is not verified here): fine for choosing a layout,
 not for access or pricing. Check with `?agent=chatgpt-agent`, then with
-`curl -sI -H 'Signature-Agent: "https://chatgpt.com"' https://www.example.com/ | grep -i server-timing`.
+`curl -sI -H 'Signature-Agent: "https://chatgpt.com"' https://www.example.com/ | grep -i server-timing`,
+and again with `sig1="https://chatgpt.com"` as the header.
 

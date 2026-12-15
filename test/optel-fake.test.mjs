@@ -68,6 +68,7 @@ test('fake scenarios show in their reports', async () => {
 
   const agents = (await sc('agent-surge', { scenarios: [{ name: 'agent-surge', from: START, to: END }] })).bundles;
   assert.ok(optel.personalAgentReport(agents).views > optel.personalAgentReport(plain).views);
+  assert.ok(optel.personalAgentReport(agents).restoredTabs.bundles > 0, 'ChatGPT reopens old tabs');
 
   const app = (await sc('app', { scenarios: [{ name: 'app', from: START }] })).bundles;
   const ar = optel.appHandoverReport(app, { app: { packages: ['com.example.app'] } });

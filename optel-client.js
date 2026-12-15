@@ -116,7 +116,7 @@ export const CHECKPOINTS = {
   enter: { source: 'referrer URL (origin+path), "" or "(direct)" when none', target: 'document.visibilityState', use: 'The view started a visit: it came from outside the site. Acquisition and referrers.' },
   navigate: { source: 'previous page URL on the same origin', target: '"visible" | "hidden" | "prerendered"', use: 'Internal navigation: the view followed a link inside the site. flows().' },
   reload: { source: 'referrer', target: 'visibilityState', use: 'The view was a reload.' },
-  back_forward: { source: 'referrer', target: 'visibilityState', use: 'The view came from the back/forward buttons.' },
+  back_forward: { source: 'referrer', target: 'visibilityState', use: 'The view came from the back/forward buttons, or the browser restored the tab. Target "hidden" and no activity: isRestoredHiddenTab().' },
   prerender: { source: 'referrer', target: 'visibilityState', use: 'Speculative prerender. Not a page view unless a navigate with target "prerendered" follows (isPageView()).' },
   click: { source: 'selector of the clicked element, e.g. ".hero a", "header button", "form#signup input[type=\'email\']"', target: 'href/src of the element or of its closest link; absent for non-links', use: 'What people click. classifyClick() tells links, buttons, dead clicks and consent apart. Focus on a form field is also recorded as a click without target.' },
   viewblock: { source: 'block selector, e.g. ".cards", ".hero", or a form selector', target: 'usually absent', use: 'A block scrolled into view (once per block per view). Scroll depth proxy for EDS sites.' },
@@ -490,19 +490,48 @@ export const isBot = (b) => /^bot/i.test(b.userAgent || '');
 /**
  * Personal AI agents: an assistant driving a browser for one person (book, compare, fill a form),
  * as opposed to crawlers and answer fetchers (GPTBot, ChatGPT-User). The collector labels them
- * `bot:ai:<name>`: Claude, Google and Manus by user agent, ChatGPT and Meta by the
- * `Signature-Agent` request header (their cloud browsers send an ordinary Chrome user agent).
+ * `bot:ai:<name>`: Claude, Google and Manus by user agent, ChatGPT, Meta and Grok by the
+ * `Signature-Agent` request header (their browsers send an ordinary Chrome user agent). Grok signs
+ * only when its user routes traffic through their own computer, so its count is a floor.
  * They are bots for every human metric (isBot stays true); use these to look at them on their own.
+ *
+ * The three tables follow the personalAgent facet of rum-distiller. Keep them in sync with it and
+ * with SIGNATURE_AGENT_LABELS in helix-rum-collector.
  */
 export const PERSONAL_AGENTS = {
-  'chatgpt-agent': 'ChatGPT agent', 'claude-agent': 'Claude agent', 'google-agent': 'Google agent', 'manus-user': 'Manus', 'meta-agent': 'Meta agent',
+  'chatgpt-agent': 'ChatGPT agent', 'claude-agent': 'Claude agent', 'google-agent': 'Google agent', 'manus-user': 'Manus', 'meta-agent': 'Meta agent', 'grok-agent': 'Grok agent',
 };
-/** 'chatgpt-agent' | 'claude-agent' | 'google-agent' | 'manus-user' | 'meta-agent' | null */
-export function personalAgentOf(b) {
-  const name = (/^bot:ai:(.+)$/i.exec(b.userAgent || '') || [])[1]?.toLowerCase();
-  return name in PERSONAL_AGENTS ? name : null;
+/** Hosted browsers that run other companies' agents: automation, but not one known assistant. */
+export const AGENT_PLATFORMS = {
+  'agentcore-browser': 'Amazon Bedrock AgentCore Browser', 'cloudflare-browser': 'Cloudflare Browser Run',
+};
+/** Fetch a page for a person's request, without a browser session. Optel sees few of them. */
+export const AGENT_FETCHERS = {
+  'chatgpt-user': 'ChatGPT', 'claude-user': 'Claude', 'perplexity-user': 'Perplexity', 'mistralai-user': 'Mistral', 'meta-externalfetcher': 'Meta', 'parallel-user': 'Parallel',
+};
+/* the label's name if `table` has it; a marker behind it (bot:ai:chatgpt-agent:webdriver) is ignored */
+function agentLabelIn(table, b) {
+  const m = /^bot:(?:ai:([^:]+)|(cloudflare-browser))(?::|$)/i.exec(b.userAgent || '');
+  const name = m && (m[1] || m[2]).toLowerCase();
+  return name && Object.hasOwn(table, name) ? name : null;
 }
+/** A key of PERSONAL_AGENTS ('chatgpt-agent', 'grok-agent', ...) or null. */
+export const personalAgentOf = (b) => agentLabelIn(PERSONAL_AGENTS, b);
+/** A key of AGENT_PLATFORMS or null. */
+export const agentPlatformOf = (b) => agentLabelIn(AGENT_PLATFORMS, b);
+/** A key of AGENT_FETCHERS or null. */
+export const agentFetcherOf = (b) => agentLabelIn(AGENT_FETCHERS, b);
+/** An assistant in a browser. Platforms and fetchers are not personal agents. */
 export const isPersonalAgent = (b) => personalAgentOf(b) !== null;
+
+/**
+ * A restored hidden tab: the browser loaded the page from its history into a background tab and
+ * nobody looked at or used it (rum-distiller isRestoredHiddenTab). ChatGPT's agent reopens its
+ * earlier tabs at the start of each task. It counts as a page view, never as a visit, and pulls
+ * rates per view down. Needs the back_forward events: do not prune them while loading.
+ */
+export const isRestoredHiddenTab = (b) => events(b, 'back_forward').some((e) => e.target === 'hidden')
+  && !['click', 'fill', 'formsubmit', 'viewblock', 'viewmedia', 'navigate'].some((cp) => has(b, cp));
 
 /** A prerender only counts as a view once it was actually navigated to (rum-distiller pageViews). */
 export function isPageView(b) {
@@ -1807,27 +1836,43 @@ export function segmentProfile(bundles, { by = (b) => b.userAgent || 'undefined'
 }
 
 /**
- * Personal AI agents (bot:ai:chatgpt-agent, claude-agent, google-agent, manus-user, meta-agent):
+ * Personal AI agents (PERSONAL_AGENTS: ChatGPT, Claude, Google, Manus, Meta, Grok):
  * how many views they make next to people, which agent, where they land and whether they act.
+ * `platforms` and `fetchers` are listed next to them and are in no other number here.
+ * Views include restored hidden tabs; `restoredTabs` / `restoredShare` say how many, and the
+ * visit, click and form rates leave them out.
  * Early numbers: tracking started in late 2026 and the bundler keeps only part of the bot
  * traffic, so read shares as a floor and check `bundles` before quoting a rate.
  */
 export function personalAgentReport(bundles, { top = 15 } = {}) {
   const agents = bundles.filter((b) => isPersonalAgent(b) && isPageView(b));
   const views = weightOf(agents);
+  const restored = agents.filter(isRestoredHiddenTab);
   const clicked = (b) => events(b, 'click').some((e) => classifyClick(e, b.url) !== 'consent');
-  const metrics = {
-    visitShare: (g) => ratio(weightOf(g.filter(isVisit)), weightOf(g)),
-    clickRate: (g) => ratio(weightOf(g.filter(clicked)), weightOf(g)),
-    formRate: (g) => ratio(weightOf(g.filter((b) => has(b, 'fill'))), weightOf(g)),
+  // rates over the views the agent used
+  const rate = (test) => (g) => {
+    const used = g.filter((b) => !isRestoredHiddenTab(b));
+    return ratio(weightOf(used.filter(test)), weightOf(used));
   };
+  const metrics = {
+    visitShare: rate(isVisit),
+    clickRate: rate(clicked),
+    formRate: rate((b) => has(b, 'fill')),
+    restoredShare: (g) => ratio(weightOf(g.filter(isRestoredHiddenTab)), weightOf(g)),
+  };
+  const topPaths = (g) => groupBy(g, pathOf, { top: 3 }).map((r) => `${r.key} ${(r.share * 100).toFixed(0)}%`);
+  const byName = (list, nameOf, labels) => groupBy(list, nameOf, { total: weightOf(list), metrics: { ...metrics, topPaths } })
+    .map((r) => ({ ...r, label: labels[r.key] }));
+  const others = (nameOf, labels) => byName(bundles.filter((b) => nameOf(b) && isPageView(b)), nameOf, labels);
   return {
     views,
     bundles: agents.length,
-    lowSample: agents.length < LOW_SAMPLE,
+    lowSample: agents.length - restored.length < LOW_SAMPLE, // of the views the rates are over
     shareOfViews: ratio(views, views + viewsOf(bundles)), // of human + personal-agent views
-    agents: groupBy(agents, personalAgentOf, { total: views, metrics: { ...metrics, topPaths: (g) => groupBy(g, pathOf, { top: 3 }).map((r) => `${r.key} ${(r.share * 100).toFixed(0)}%`) } })
-      .map((r) => ({ ...r, label: PERSONAL_AGENTS[r.key] })),
+    restoredTabs: { views: weightOf(restored), bundles: restored.length, share: ratio(weightOf(restored), views) },
+    agents: byName(agents, personalAgentOf, PERSONAL_AGENTS),
+    platforms: others(agentPlatformOf, AGENT_PLATFORMS),
+    fetchers: others(agentFetcherOf, AGENT_FETCHERS),
     pages: groupBy(agents, pathOf, { top, total: views, metrics }),
     weekly: timeSeries(agents, { by: 'week' }),
   };
@@ -2054,7 +2099,8 @@ Reports
   redirects          (redirect chains and delay per ad network / channel, engagement by delay)
   dead-clicks        (dead taps per component and page, repeat taps)
   segments           (behaviour per user agent for bot / agent hunting; --by)
-  agents             (personal AI agents: ChatGPT, Claude, Google, Manus, Meta; views, pages, clicks)
+  agents             (personal AI agents: ChatGPT, Claude, Google, Manus, Meta, Grok; views, pages, clicks;
+                     agent platforms and fetchers listed apart)
   app                (the brand's own app: visits from its deep links, the open-in-app banner, clicks to
                      the app or the stores; --app-links <regex> for the brand's link host, --app-package a,b)
   page               (everything about one page; needs --path)
@@ -2155,7 +2201,7 @@ async function cli(argv) {
     redirects: [...ACT, 'redirect', 'cwv-ttfb', 'cwv-lcp'],
     'dead-clicks': ['click', 'consent'],
     segments: [...ACT, 'cwv-ttfb', 'cwv-lcp'],
-    agents: ACT,
+    agents: [...ACT, 'back_forward'], // isRestoredHiddenTab
     page: [...ACT, ...CWV, 'error', '404', 'back_forward', 'reload'],
     compare: [...ACT, 'redirect', 'cwv-lcp', 'error'],
     timeseries: [],

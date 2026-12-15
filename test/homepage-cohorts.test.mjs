@@ -66,6 +66,12 @@ test('agentOf: user agent, or what the CDN passed on from Signature-Agent', () =
   assert.equal(agentOf(chrome, '"https://chatgpt.com"'), 'chatgpt-agent');
   assert.equal(agentOf(chrome, '"https://muse.ai"'), 'meta-agent');
   assert.equal(agentOf(chrome, 'https://www.meta.com'), 'meta-agent');
+  assert.equal(agentOf(chrome, '"https://cursorusercontent.com"'), 'grok-agent');
+  assert.equal(agentOf(chrome, 'grok-agent'), 'grok-agent');
+  // the dictionary form, alone or with another signer: Optel's order decides
+  assert.equal(agentOf(chrome, 'sig1="https://chatgpt.com"'), 'chatgpt-agent');
+  assert.equal(agentOf(chrome, 'a="https://www.meta.com", b="https://chatgpt.com"'), 'chatgpt-agent');
+  assert.equal(agentOf(chrome, 'sig1="https://chatgpt.com.example.com"'), null);
   assert.equal(agentOf(chrome, 'gptbot'), null);
   assert.equal(agentOf('Mozilla/5.0 (compatible; GPTBot/1.2)'), null);
 });

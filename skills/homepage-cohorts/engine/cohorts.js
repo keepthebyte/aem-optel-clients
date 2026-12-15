@@ -47,12 +47,12 @@ export const SIGNALS = {
   appLinks: /(^|\.)(app\.link|test-app\.link|page\.link|onelink\.me|adj\.st|go\.link|smart\.link|urbanairship\.com)$/i,
   bot: /bot|crawl|spider|slurp|headless|lighthouse|pagespeed|prerender|preview/i,
   // personal AI agents (an assistant browsing for one person), named as in Optel's bot:ai:<name>.
-  // Claude, Google and Manus say so in the user agent. ChatGPT and Meta browse with an ordinary
+  // Claude, Google and Manus say so in the user agent. ChatGPT, Meta and Grok browse with an ordinary
   // Chrome user agent and sign the request (Signature-Agent header): the page only knows them
   // when the CDN passes that on as `Server-Timing: agent;desc="chatgpt-agent"` (install.md §8).
   agentUa: /claude-agent|google-agent|manus-user/i,
-  agentSigned: { 'https://chatgpt.com': 'chatgpt-agent', 'https://muse.ai': 'meta-agent', 'https://www.meta.com': 'meta-agent' },
-  agents: ['chatgpt-agent', 'claude-agent', 'google-agent', 'manus-user', 'meta-agent'],
+  agentSigned: { 'https://chatgpt.com': 'chatgpt-agent', 'https://muse.ai': 'meta-agent', 'https://www.meta.com': 'meta-agent', 'https://cursorusercontent.com': 'grok-agent' },
+  agents: ['chatgpt-agent', 'claude-agent', 'google-agent', 'manus-user', 'meta-agent', 'grok-agent'],
   mobileUa: /Mobi|Android|iPhone|iPad/i,
   // ad click ids on the landing URL → network (same names as Optel's `paid` checkpoint)
   paidParams: {
@@ -124,12 +124,15 @@ export function sourceOf(refHost, siteHost, utm = {}, paid = []) {
 
 /**
  * The personal AI agent behind this view, or null. `hint` is what the CDN passed on:
- * an agent name, or the raw Signature-Agent value ('"https://chatgpt.com"').
+ * an agent name, or the Signature-Agent value: a string ('"https://chatgpt.com"') or a dictionary
+ * ('sig1="https://chatgpt.com"'). With several signers the first in `agentSigned` wins, as in Optel.
  */
 export function agentOf(ua = '', hint = '') {
-  const h = String(hint || '').replace(/"/g, '').trim().toLowerCase();
+  const hints = String(hint || '').toLowerCase().split(',')
+    .map((v) => v.trim().replace(/^[a-z*][a-z0-9_.*-]*=(?=")/, '').replace(/^"|"$/g, ''));
+  const signed = Object.keys(SIGNALS.agentSigned).find((url) => hints.includes(url));
   const m = SIGNALS.agentUa.exec(ua || '');
-  return (m && m[0].toLowerCase()) || SIGNALS.agentSigned[h] || (SIGNALS.agents.includes(h) ? h : null);
+  return (m && m[0].toLowerCase()) || SIGNALS.agentSigned[signed] || SIGNALS.agents.find((a) => hints.includes(a)) || null;
 }
 
 /* Osano categories that are a choice (ESSENTIAL is always on; OPT_OUT is read inverted) */

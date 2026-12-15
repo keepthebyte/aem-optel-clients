@@ -477,7 +477,7 @@ test('assists: pages right before a goal, with lift against the site rate', () =
 
 test('personal AI agents: named, still bots, and reported on their own', () => {
   const B = (ua, events = [], url = 'https://www.example.com/') => ({ id: 'x', url, userAgent: ua, weight: 100, time: '2026-11-02T10:00:00.000Z', timeSlot: '2026-11-02T10:00:00.000Z', events });
-  ['chatgpt-agent', 'claude-agent', 'google-agent', 'manus-user', 'meta-agent'].forEach((n) => {
+  ['chatgpt-agent', 'claude-agent', 'google-agent', 'manus-user', 'meta-agent', 'grok-agent'].forEach((n) => {
     assert.equal(optel.personalAgentOf(B(`bot:ai:${n}`)), n);
     assert.ok(optel.isBot(B(`bot:ai:${n}`)), 'never a human view');
   });
@@ -495,6 +495,39 @@ test('personal AI agents: named, still bots, and reported on their own', () => {
   assert.equal(r.lowSample, true);
   assert.deepEqual(r.agents.map((a) => [a.key, a.label, a.views, a.clickRate]), [['chatgpt-agent', 'ChatGPT agent', 200, 0.5], ['claude-agent', 'Claude agent', 100, 0]]);
   assert.equal(r.pages[0].key, '/');
+});
+
+test('agent platforms and fetchers: named, but not personal agents', () => {
+  const B = (ua) => ({ id: 'x', url: 'https://www.example.com/', userAgent: ua, weight: 100, time: '2026-12-15T10:00:00.000Z', timeSlot: '2026-12-15T10:00:00.000Z', events: [{ checkpoint: 'enter', source: '' }] });
+  const platforms = ['bot:ai:agentcore-browser', 'bot:cloudflare-browser'];
+  const fetchers = ['chatgpt-user', 'claude-user', 'perplexity-user', 'mistralai-user', 'meta-externalfetcher', 'parallel-user'].map((n) => `bot:ai:${n}`);
+  platforms.forEach((ua) => assert.equal(optel.agentPlatformOf(B(ua)), ua.split(':').pop()));
+  fetchers.forEach((ua) => assert.equal(optel.agentFetcherOf(B(ua)), ua.split(':').pop()));
+  [...platforms, ...fetchers].forEach((ua) => assert.equal(optel.isPersonalAgent(B(ua)), false, ua));
+  ['bot:ai:gptbot', 'bot:ai:meta-externalagent', 'bot:ai:constructor', 'bot:grok-agent', 'bot', '', undefined].forEach((ua) => {
+    assert.deepEqual([optel.personalAgentOf(B(ua)), optel.agentPlatformOf(B(ua)), optel.agentFetcherOf(B(ua))], [null, null, null], ua);
+  });
+  assert.equal(optel.personalAgentOf(B('bot:ai:chatgpt-agent:webdriver')), 'chatgpt-agent');
+  const r = optel.personalAgentReport([...platforms, ...fetchers, 'bot:ai:grok-agent', 'desktop:windows'].map(B));
+  assert.equal(r.views, 100);
+  assert.equal(r.shareOfViews, 0.5);
+  assert.deepEqual(r.agents.map((a) => a.label), ['Grok agent']);
+  assert.equal(r.platforms.length, 2);
+  assert.equal(r.fetchers.length, 6);
+});
+
+test('restored hidden tabs: counted as views, left out of the agent rates', () => {
+  const B = (...events) => ({ id: 'x', url: 'https://www.example.com/', userAgent: 'bot:ai:chatgpt-agent', weight: 100, time: '2026-12-15T10:00:00.000Z', timeSlot: '2026-12-15T10:00:00.000Z', events });
+  const back = { checkpoint: 'back_forward', source: '', target: 'hidden' };
+  const click = { checkpoint: 'click', source: 'main a.button', target: 'https://www.example.com/pricing' };
+  assert.equal(optel.isRestoredHiddenTab(B(back, { checkpoint: 'cwv-ttfb', value: 5 })), true);
+  ['click', 'fill', 'formsubmit', 'viewblock', 'viewmedia', 'navigate'].forEach((checkpoint) => assert.equal(optel.isRestoredHiddenTab(B(back, { checkpoint })), false, checkpoint));
+  assert.equal(optel.isRestoredHiddenTab(B({ ...back, target: 'visible' })), false);
+  assert.equal(optel.isRestoredHiddenTab(B({ checkpoint: 'enter', target: 'hidden' })), false);
+  const r = optel.personalAgentReport([B(back), B(back), B({ checkpoint: 'enter', source: '' }, click), B({ checkpoint: 'enter', source: '' })]);
+  assert.equal(r.views, 400);
+  assert.deepEqual(r.restoredTabs, { views: 200, bundles: 2, share: 0.5 });
+  assert.deepEqual([r.agents[0].visitShare, r.agents[0].clickRate, r.agents[0].restoredShare], [1, 0.5, 0.5]);
 });
 
 test('the brand\'s own app: deep links, the open-in-app banner, hand-offs', () => {

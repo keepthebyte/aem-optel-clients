@@ -138,9 +138,9 @@ which cohorts, what each gets first, what goes away for it.
    preview link to `/new?demo`.
 
 Automated browsers report `navigator.webdriver` and are treated as bots (original page).
-Personal AI agents (ChatGPT, Claude, Google, Manus, Meta) are the exception: they match rules
-with `when.agent` and nothing else (`references/rules.md`, "Personal AI agents"; ChatGPT and
-Meta agents need the CDN step in `references/install.md` §8). Simulate one with `?agent=chatgpt-agent`.
+Personal AI agents (ChatGPT, Claude, Google, Manus, Meta, Grok) are the exception: they match rules
+with `when.agent` and nothing else (`references/rules.md`, "Personal AI agents"; ChatGPT,
+Meta and Grok agents need the CDN step in `references/install.md` §8). Simulate one with `?agent=chatgpt-agent`.
 Build their experience by `references/agent-experience.md` (the task as a native form in the
 first screen, everything open, nothing moves, same facts and prices as for people) and check it
 with `node scripts/agent-check.js --url https://{branch}--{repo}--{org}.aem.page/new`.
