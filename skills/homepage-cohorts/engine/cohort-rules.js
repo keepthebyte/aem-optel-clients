@@ -81,7 +81,7 @@ export default {
 
   rules: [
     {
-      // An assistant browsing for one person (ChatGPT, Claude, Google, Manus, Meta agents).
+      // An assistant browsing for one person (ChatGPT, Claude, Google, Manus, Meta, Grok agents).
       // First: the signal is explicit, and an agent matches no other rule. Small today
       // (Optel started tracking them in late 2026); kept because the layout is cheap.
       id: 'personal-agent',

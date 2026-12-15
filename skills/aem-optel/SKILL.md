@@ -72,7 +72,7 @@ Output is JSON on stdout (`{ meta, data }`), progress on stderr. Pipe to `jq` or
 | Redirect chains before the page, per ad network, and engagement by delay | `--report redirects` |
 | Dead taps per component and page, repeat ("rage") taps | `--report dead-clicks` |
 | Bot / AI-agent hunting: behaviour per user agent | `--report segments [--by ua\|os]` |
-| Personal AI agents (ChatGPT, Claude, Google, Manus, Meta): views, pages, clicks, weekly | `--report agents` |
+| Personal AI agents (ChatGPT, Claude, Google, Manus, Meta, Grok): views, pages, clicks, weekly | `--report agents` |
 | The brand's own app: visits from its deep links, the open-in-app banner, clicks to the app or the stores | `--report app [--app-links <regex>] [--app-package a,b]` |
 | Everything about one page (redesign brief, landing-page review) | `--path / --report page` |
 | This period vs the one before, with significance | `--report compare --vs previous` |
@@ -302,9 +302,15 @@ rate, top paths. Compare the suspect agent with windows/mac. Synthetic monitorin
 `timeseries --by week` filtered by user agent in code.
 
 **Personal AI agents.** `--report agents` → views of `bot:ai:chatgpt-agent`, `claude-agent`,
-`google-agent`, `manus-user` and `meta-agent` (an assistant driving a browser for one person,
+`google-agent`, `manus-user`, `meta-agent` and `grok-agent` (an assistant driving a browser for one person,
 not a crawler), their share next to human views, per agent, landing pages, click and form
-rates, and a weekly trend. In code: `personalAgentOf(b)`, `isPersonalAgent(b)`. They are bots
+rates, and a weekly trend. ChatGPT's agent reopens its old tabs, hidden, when a task starts:
+`restoredTabs` and `restoredShare` count those views, and the visit, click and form rates leave
+them out. `platforms` (AgentCore, Cloudflare Browser Run: they host other companies' agents) and
+`fetchers` (ChatGPT-User, Perplexity-User, Parallel, ...: no browser session) are listed apart;
+never add them to the personal agents. Grok signs only with one setting on, so its count is a floor.
+In code: `personalAgentOf(b)`, `isPersonalAgent(b)`, `agentPlatformOf(b)`, `agentFetcherOf(b)`,
+`isRestoredHiddenTab(b)`. They are bots
 for every other report. Tracking started in late 2026 and the bundler drops part of the bot
 traffic, so volumes are a floor and most sites have a handful of bundles: say so, and do not
 quote a rate when `lowSample` is true. A person who clicked a link in an AI answer is not an

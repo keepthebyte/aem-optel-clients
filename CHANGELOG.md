@@ -10,6 +10,23 @@ change report shapes or classification results; read **Changed** before upgradin
 
 ## [Unreleased]
 
+### Personal AI agents: Grok, platforms, fetchers and reopened tabs
+Follows helix-rum-collector 3.7.0 and rum-distiller 1.25.0 and 1.26.0.
+- **Added** `grok-agent` to `PERSONAL_AGENTS`.
+- **Added** `AGENT_PLATFORMS` / `agentPlatformOf()` (AgentCore Browser, Cloudflare Browser Run) and
+  `AGENT_FETCHERS` / `agentFetcherOf()` (ChatGPT, Claude, Perplexity, Mistral, Meta, Parallel).
+  `--report agents` lists them as `platforms` and `fetchers`; `isPersonalAgent` is false for both.
+- **Added** `isRestoredHiddenTab()`: a page loaded from history into a background tab and never
+  used. ChatGPT's agent reopens its earlier tabs this way at the start of a task.
+- **Changed** `personalAgentReport()`: `visitShare`, `clickRate`, `formRate` and `lowSample` leave
+  restored hidden tabs out, so rates can be higher than before. `views` still counts them;
+  `restoredTabs` and a `restoredShare` per row say how many.
+- A marker behind a label (`bot:ai:chatgpt-agent:webdriver`) no longer hides the agent.
+- `homepage-cohorts`: the engine knows Grok's `Signature-Agent` and the header's dictionary form
+  (`sig1="https://chatgpt.com"`). The CDN sketches in `references/install.md` §8 handle both forms
+  and send the agent's name: sites with a ChatGPT/Meta CDN step should update it.
+- `optel-fake.js`: Grok, and reopened tabs for the ChatGPT agent.
+
 ### Fixed
 - `--report raw` on a long window of a busy site no longer fails with `Invalid string length`:
   the bundles are written one JSON line at a time instead of joined into one string (30 days of

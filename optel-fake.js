@@ -420,7 +420,7 @@ const SOCIAL = [['https://www.linkedin.com/', 0.4], ['https://www.facebook.com/'
 const AI = [['https://chatgpt.com/', 0.62], ['https://www.perplexity.ai/', 0.14], ['https://gemini.google.com/', 0.1], ['https://copilot.microsoft.com/', 0.09], ['https://claude.ai/', 0.05]];
 const REFERRALS = ['https://www.g2.com/', 'https://www.capterra.com/', 'https://techcrunch.com/', 'https://news.ycombinator.com/', 'https://www.gartner.com/', 'https://medium.com/'];
 const PAID_SOCIAL = { linkedin: ['https://www.linkedin.com/', 'li_fat_id'], facebook: ['https://www.facebook.com/', 'fbclid'], tiktok: ['https://www.tiktok.com/', 'ttclid'], x: ['https://x.com/', 'twclid'] };
-const AGENTS = [['chatgpt-agent', 0.5], ['claude-agent', 0.2], ['google-agent', 0.15], ['manus-user', 0.1], ['meta-agent', 0.05]];
+const AGENTS = [['chatgpt-agent', 0.5], ['claude-agent', 0.2], ['google-agent', 0.15], ['manus-user', 0.1], ['meta-agent', 0.05], ['grok-agent', 0.03]];
 
 const WEBMAIL = [['https://mail.google.com/', 0.7], ['https://mail.yahoo.com/', 0.18], ['https://outlook.live.com/', 0.12]];
 
@@ -559,6 +559,12 @@ function makeBundle(ctx, r, hourStart, domain, force = {}) {
 
   // personal AI agents: one person's assistant doing a task, usually on a form
   if (force.agent) {
+    const agent = pickW(r, AGENTS);
+    // ChatGPT's agent reopens its earlier tabs, hidden, when a task starts
+    if (agent === 'chatgpt-agent' && chance(r, 0.3)) {
+      push('back_forward', { source: '', target: 'hidden' });
+      return bundle(`${origin}${pickW(r, ctx.pageWeights).path}`, `bot:ai:${agent}`);
+    }
     const formPages = ctx.pages.filter((pg) => pg.blocks.some((b) => b.form));
     const page = formPages.length && chance(r, 0.7) ? pick(r, formPages) : pickW(r, ctx.pageWeights);
     push('enter', { source: '', target: 'visible' });
@@ -571,7 +577,7 @@ function makeBundle(ctx, r, hourStart, domain, force = {}) {
       const links = page.blocks.flatMap((b) => b.links.map((l) => [b, l]));
       if (links.length) { const [b, l] = pick(r, links); push('click', { source: `.${b.name} a`, target: absolute(l, origin) }, between(r, 300, 1500)); }
     }
-    return bundle(`${origin}${page.path}`, `bot:ai:${pickW(r, AGENTS)}`);
+    return bundle(`${origin}${page.path}`, `bot:ai:${agent}`);
   }
 
   // crawlers and monitoring

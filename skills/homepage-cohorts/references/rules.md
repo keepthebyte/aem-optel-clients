@@ -42,7 +42,7 @@ A rule:
 | `paid` | `true`, `['google', 'openai']` | ad click ids on the URL (gclid, fbclid, msclkid, oppref, ...) |
 | `device` | `'mobile'` | user agent, `userAgentData.mobile`, or width < 600 px |
 | `app` | `true`, `'link'`, `'app'`, `false` | came from the brand's own app. `link`: its deep link (`*.app.link`, `*.page.link`, `onelink.me`, ...) fell back to the website because the app is not on that device, mostly a computer. `app`: the app handed over, an Android referrer in `app.packages`. iOS hand-offs carry no referrer: tag them in the app and use `utm` |
-| `agent` | `true`, `['chatgpt-agent', 'claude-agent']` | a personal AI agent is browsing: `chatgpt-agent claude-agent google-agent manus-user meta-agent` (Optel's `bot:ai:<name>`). From the user agent, or from the CDN for ChatGPT and Meta (`install.md` §8) |
+| `agent` | `true`, `['chatgpt-agent', 'claude-agent']` | a personal AI agent is browsing: `chatgpt-agent claude-agent google-agent manus-user meta-agent grok-agent` (Optel's `bot:ai:<name>`). From the user agent, or from the CDN for ChatGPT, Meta and Grok (`install.md` §8) |
 | `signedIn` | `true` | memory: this browser clicked a `memory.signIn` control |
 | `visits` | `{ min: 2 }`, `{ max: 1 }` | memory: visits including this one |
 | `interest` | `true`, `['pricing']` | memory: top interest from pages visited |
@@ -116,7 +116,7 @@ and fills forms to finish that person's task. It is not a crawler and not a refe
   `size.js` and `--report agents` give a floor, and the share is small today (tracking started
   in late 2026). This is the exception to "drop cohorts under 2%": keep it if the layout is
   cheap, and expect `review.js` to say "not enough data yet" for a long time.
-- ChatGPT and Meta agents are only recognised once the CDN passes `Signature-Agent` on
+- ChatGPT, Meta and Grok agents are only recognised once the CDN passes `Signature-Agent` on
   (`install.md` §8). The signal is self-declared, like a user agent: use it to choose a layout,
   never to show different facts, prices or access.
 - Try it with `?agent=chatgpt-agent` (or the demo panel scenario).
