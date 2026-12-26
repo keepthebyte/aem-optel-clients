@@ -672,6 +672,19 @@ export function utmOf(b) {
   return out;
 }
 
+/**
+ * Did Google Search send this visit from one of its AI features (AI Overviews, AI Mode, AI features in
+ * Discover)? Google adds `googsrc=ai-uk` to those links, for users in the United Kingdom only (documented
+ * December 1, 2026). Returns the region ('uk') or null. Null does NOT mean "not from an AI feature":
+ * outside the UK there is no tag, and Optel only has it where the page reports it as a `utm` event
+ * (source 'googsrc'); the stock enhancer records `utm_*` parameters only.
+ * https://developers.google.com/search/docs/monitor-debug/identify-google-search-traffic
+ */
+export function googleAiSearchOf(b) {
+  const m = /^ai-([a-z]{2})$/i.exec(utmOf(b).googsrc || '');
+  return m ? m[1].toLowerCase() : null;
+}
+
 /** Core Web Vitals of the view: { lcp, cls, inp, ttfb }, each a number or null. LCP/CLS take the max reported. */
 export function cwvOf(b) {
   const out = {
@@ -824,13 +837,17 @@ export function classifyReferrer(url, siteHost = '') {
  *   channel  'search' | 'social' | 'ai' | 'email' | 'display' | 'video' | 'referral' | 'direct' | 'campaign' | ...
  *   vendor   'google' | 'facebook' | 'chatgpt' | ... or ''
  *   label    'paid:search:google' (rum-distiller style; split on ':' to facet)
+ *   googleAi 'uk' when Google tagged the click as coming from an AI feature in Search (googleAiSearchOf()), else null.
+ *            The channel stays 'search': the tag exists in one country, so moving these visits to 'ai'
+ *            would make that channel jump in the UK only.
  *
  * Order of evidence: ad click ids (`paid`) → AI referrer → utm tags → email tool ids (`email`) → referrer.
- * @returns {{ type: string, channel: string, vendor: string, label: string, referrer: string, utm: object } | null}
+ * @returns {{ type: string, channel: string, vendor: string, label: string, referrer: string, utm: object, googleAi: string|null } | null}
  */
 export function classifyAcquisition(b, { siteHost = hostOf(b) } = {}) {
   if (!isVisit(b)) return null;
   const utm = utmOf(b);
+  const googleAi = googleAiSearchOf(b);
   const referrer = referrerOf(b) || '';
   const ref = classifyReferrer(referrer, siteHost);
   // several click ids can ride on one URL (Facebook ad with a DV360 dclid). The tracker
@@ -860,7 +877,7 @@ export function classifyAcquisition(b, { siteHost = hostOf(b) } = {}) {
     return '';
   };
   const make = (type, channel, vendor) => ({
-    type, channel: channel || 'campaign', vendor: vendor || '', label: [type, channel || 'campaign', vendor].filter(Boolean).join(':'), referrer, utm,
+    type, channel: channel || 'campaign', vendor: vendor || '', label: [type, channel || 'campaign', vendor].filter(Boolean).join(':'), referrer, utm, googleAi,
   });
 
   // vendor evidence, most specific first: the tag the marketer wrote, then where the visitor came from
@@ -904,6 +921,8 @@ export function classifyAcquisition(b, { siteHost = hostOf(b) } = {}) {
   if (ref.type === 'ad') return make('paid', 'display', ref.vendor || ref.host);
   // the brand's own app link, opened where the app is not (a computer, a phone without the app)
   if (ref.type === 'app' && ref.vendor) return make('owned', 'app-link', ref.vendor);
+  // no referrer, but Google's own tag: a Google click whose referrer got lost (apps, privacy settings)
+  if (ref.type === 'direct' && googleAi) return make('earned', 'search', 'google');
   if (ref.type === 'direct') return make('earned', 'direct', '');
   if (ref.type === 'email') return make('owned', 'email', ref.vendor);
   return make('earned', ref.type === 'other' || ref.type === 'app' ? 'referral' : ref.type, ref.vendor || ref.host);
@@ -1664,6 +1683,8 @@ export function activityReport(bundles, { by = acquisitionKey('channel'), visits
  * and non-consent click rate for AI vs search vs all visits, landing pages for AI
  * vs search (and pages search lands on that AI never does), a weekly trend, and
  * a flag when AI visits behave like automation (click rate < 0.35 x search, >= 100 bundles).
+ * `googleAiSearch` profiles the search visits Google tagged as coming from its AI features (UK users only,
+ * see googleAiSearchOf()). They are part of `search`, not of `ai`; `visits: 0` means "no tag recorded".
  */
 export function aiReferralReport(bundles, { top = 15 } = {}) {
   const visits = realViews(bundles).filter(isVisit);
@@ -1705,6 +1726,7 @@ export function aiReferralReport(bundles, { top = 15 } = {}) {
     visits: total,
     ai: profile(ai),
     search: profile(search),
+    googleAiSearch: profile(search.filter((b) => acq.get(b).googleAi)),
     all: profile(visits),
     segments,
     landing: {

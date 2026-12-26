@@ -10,6 +10,13 @@ change report shapes or classification results; read **Changed** before upgradin
 
 ## [Unreleased]
 
+### Google's AI search tag, `googsrc=ai-uk`
+- **Added** `googleAiSearchOf()`, `googleAi` on `classifyAcquisition()` and `googleAiSearch` in `aiReferralReport()`.
+  Google adds the parameter to links in AI Overviews, AI Mode and Discover's AI features, for users in the UK only.
+  These visits stay `earned:search:google`.
+- **Changed** a visit with the tag and no referrer is `earned:search:google`, no longer `earned:direct`.
+- It needs a `utm` event with the source `googsrc`. The stock Optel enhancer doesn't send one yet.
+
 ### Personal AI agents: Grok, platforms, fetchers and reopened tabs
 Follows helix-rum-collector 3.7.0 and rum-distiller 1.25.0 and 1.26.0.
 - **Added** `grok-agent` to `PERSONAL_AGENTS`.

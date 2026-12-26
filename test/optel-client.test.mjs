@@ -575,3 +575,19 @@ test('the brand\'s own app: deep links, the open-in-app banner, hand-offs', () =
   assert.equal(r.urlMarkers.params[0].bundles, 1);
   assert.equal(r.urlMarkers.params[0].key, 'inapp=1');
 });
+
+test('Google AI search tag (googsrc=ai-uk)', () => {
+  const visit = (referrer, ...more) => bundle([{ checkpoint: 'enter', source: referrer }, ...more]);
+  const tag = { checkpoint: 'utm', source: 'googsrc', target: 'ai-uk' };
+  const tagged = optel.classifyAcquisition(visit('https://www.google.co.uk/', tag));
+  assert.equal(tagged.label, 'earned:search:google', 'stays search: the tag exists in one country');
+  assert.equal(tagged.googleAi, 'uk');
+  assert.equal(optel.classifyAcquisition(visit('https://www.google.co.uk/')).googleAi, null);
+  assert.equal(optel.classifyAcquisition(visit('', tag)).label, 'earned:search:google', 'the tag replaces a lost referrer');
+  assert.equal(optel.classifyAcquisition(visit('https://x.com/', tag)).label, 'earned:social:x', 'a shared tagged link is not a Google click');
+  assert.equal(optel.googleAiSearchOf(visit('', { checkpoint: 'utm', source: 'googsrc', target: '<script>' })), null);
+  const report = optel.aiReferralReport([visit('https://www.google.co.uk/', tag), visit('https://www.google.co.uk/'), visit('https://chatgpt.com/')]);
+  assert.equal(report.googleAiSearch.bundles, 1);
+  assert.equal(report.search.bundles, 2);
+  assert.equal(report.ai.bundles, 1);
+});

@@ -283,6 +283,10 @@ on one retail site ChatGPT ads were 3x the organic visits and clicked 12% vs 65%
 `utm_source LIKE '%chatgpt%'` alone misses the ads (their source is `openai`). Use 8-12 weeks
 for a small site: organic ChatGPT is often < 0.3% of visits (~70 bundles a month).
 
+Google's AI answers (AI Overviews, AI Mode) can't be told from ordinary Google results by referrer. For UK users Google
+adds `googsrc=ai-uk` to the link; `googleAiSearch` in the same report profiles those visits, but only on sites that record
+the parameter (`--report checkpoint:utm` lists `googsrc`). They count as search, not AI. Zero means "not recorded", never "none".
+
 **Paid traffic quality (activity instead of bounce).** `--report activity --by source` → per
 ad network, the share of visits that did nothing, only touched the consent banner, scrolled,
 interacted, or clicked through, plus how often the banner was shown and time to first click.
